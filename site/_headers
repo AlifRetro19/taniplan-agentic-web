@@ -1,0 +1,20 @@
+/agent-manifest.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/taniplan.network.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/links.json
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
+/data/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=3600
+
+/*
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://api.open-meteo.com https://api.otari.ai https://eu.api.otari.ai https://openrouter.ai https://cuacadesk.pages.dev; object-src 'none'; base-uri 'self'; frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: no-referrer

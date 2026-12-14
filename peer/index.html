@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CuacaDesk — Rain Desk for Planting Windows</title>
+<meta name="description" content="A peer agentic website that judges 5-day planting windows from daily rain. Callable by other agentic websites after visitor consent.">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><div><h1>CuacaDesk</h1><p>Rain desk for planting windows · a peer agentic website</p></div></div>
+  <span class="badge">Callable by peers</span>
+</header>
+<main class="layout" style="grid-template-columns:1fr;max-width:760px">
+  <section class="panel">
+    <h2>Judge a planting window</h2>
+    <p class="hint">CuacaDesk scores 5-day planting windows from a daily rain series against a crop's water need.
+    Other agentic websites load this network from <a href="./agent-manifest.json">agent-manifest.json</a> and run it
+    locally in their visitor's browser after consent. CuacaDesk receives only crop name, coarse region, rain series
+    and water need — never farm identity or budgets.</p>
+    <form id="judgeForm">
+      <div class="grid">
+        <label>Daily rain, 16 days (mm, comma-separated)
+          <input id="rainInput" type="text" value="12, 8, 0, 22, 4, 0, 0, 15, 30, 2, 0, 0, 6, 9, 0, 0" required>
+        </label>
+        <label>Crop water need (mm/week)
+          <input id="needInput" type="number" min="1" max="200" value="35" required>
+        </label>
+        <label>Flood threshold (mm/day)
+          <input id="floodInput" type="number" min="1" max="300" value="40" required>
+        </label>
+      </div>
+      <div class="row"><button type="submit">Judge window</button></div>
+    </form>
+    <div id="out" class="plan hidden" aria-live="polite"></div>
+    <h3>Published files</h3>
+    <ul>
+      <li><a href="./agent-manifest.json">agent-manifest.json</a></li>
+      <li><a href="./cuaca_desk.network.json">cuaca_desk.network.json</a></li>
+      <li><a href="./links.json">links.json</a></li>
+    </ul>
+    <p class="hint">Network URL for caller sites: <code>cuaca_desk</code> on this origin (…/cuaca_desk).</p>
+  </section>
+</main>
+<footer><p>CuacaDesk is the peer companion of TaniPlan, built for the Open Agentic Web Challenge. Window scores are planning aids, not forecasts.</p></footer>
+<script type="module">
+import { rainWindowCalc, validateManifest, validateNetwork } from "./runtime/runtime.js";
+const [manifest, network] = await Promise.all([
+  fetch("./agent-manifest.json").then(r => r.json()),
+  fetch("./cuaca_desk.network.json").then(r => r.json()),
+]);
+const errors = [...validateManifest(manifest), ...validateNetwork(network, manifest.networks[0]).errors];
+if (errors.length) console.error("CuacaDesk self-check failed:", errors);
+document.getElementById("judgeForm").addEventListener("submit", (e) => {
+  e.preventDefault();
+  const rain = document.getElementById("rainInput").value.split(",").map(s => Number(s.trim())).filter(n => !Number.isNaN(n));
+  const out = document.getElementById("out");
+  try {
+    const r = rainWindowCalc({
+      dailyRainMm: rain,
+      waterNeedMmPerWeek: Number(document.getElementById("needInput").value),
+      floodThresholdMmPerDay: Number(document.getElementById("floodInput").value),
+    });
+    out.classList.remove("hidden");
+    out.innerHTML = `<h3>Verdict: <span class="verdict ${r.verdict}">${r.verdict}</span></h3>
+      <p>Best 5-day window starts at forecast day ${r.startIndex + 1}: ${r.windowRainMm} mm rain, score ${r.score}/100, flood days ${r.floodDays}.</p>
+      <p>${r.reasons.join(" ")}</p>`;
+  } catch (err) {
+    out.classList.remove("hidden");
+    out.innerHTML = `<p class="risk">Stopped: ${err.message}</p>`;
+  }
+});
+</script>
+</body>
+</html>

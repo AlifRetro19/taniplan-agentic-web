@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TaniPlan — Planting Desk for Small Farms</title>
+<meta name="description" content="An open agentic website: plan planting with live weather, deterministic seed, fertilizer, water and budget calculations, and a peer rain desk on a second origin.">
+<link rel="stylesheet" href="./styles.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%231d6f4e' d='M16 28c0-8 1-14 8-20-1 9-3 15-8 20zm0 0c0-6-1-11-7-15 1 7 3 12 7 15z'/%3E%3C/svg%3E">
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 28c0-8 1-14 8-20-1 9-3 15-8 20zm0 0c0-6-1-11-7-15 1 7 3 12 7 15z"/></svg>
+    <div>
+      <h1>TaniPlan</h1>
+      <p>Planting desk for small farms · an open agentic website</p>
+    </div>
+  </div>
+  <div class="top-actions">
+    <span id="engineBadge" class="badge">Local engine · no key needed</span>
+    <button id="settingsToggle" class="ghost" type="button">AI model settings</button>
+  </div>
+</header>
+
+<section id="settingsPanel" class="panel settings hidden" aria-label="AI model settings">
+  <h2>AI model settings</h2>
+  <p class="hint">By default TaniPlan runs its local deterministic engine: every number comes from site actions, no key required.
+  You may instead bring your own OpenAI-compatible router key (BYOK). Your key stays in this browser, is stored only on this origin,
+  and is sent only to the router you choose — never to peer sites.</p>
+  <div class="grid">
+    <label>Engine
+      <select id="engineSelect">
+        <option value="local">Local deterministic engine (no key)</option>
+        <option value="byok">Bring your own key (BYOK)</option>
+      </select>
+    </label>
+    <label>Router base URL
+      <input id="routerUrl" type="url" value="https://api.otari.ai/api/v1" autocomplete="off">
+    </label>
+    <label>Model
+      <input id="modelName" type="text" value="alibaba/qwen3.8-flash" autocomplete="off">
+    </label>
+    <label>API key
+      <input id="apiKey" type="password" placeholder="Stored only in this browser" autocomplete="off">
+    </label>
+  </div>
+  <div class="row">
+    <button id="saveSettings" type="button">Save and start</button>
+    <button id="deleteSettings" class="ghost" type="button">Delete setup</button>
+    <span id="settingsMsg" class="hint" role="status"></span>
+  </div>
+  <details>
+    <summary>Optional: connect an MCP server</summary>
+    <p class="hint">Paste a CORS-enabled MCP endpoint. The runtime asks for your consent before discovery and before every call.</p>
+    <div class="row">
+      <input id="mcpUrl" type="url" placeholder="https://example.com/mcp" autocomplete="off">
+      <button id="mcpList" class="ghost" type="button">List MCP tools</button>
+    </div>
+    <pre id="mcpOut" class="mono small"></pre>
+  </details>
+</section>
+
+<main class="layout">
+  <section class="panel planner" aria-label="Planting planner">
+    <h2>Build a planting plan</h2>
+    <form id="planForm">
+      <div class="grid">
+        <label>Crop
+          <select id="cropSelect" required></select>
+        </label>
+        <label>Region (coarse)
+          <select id="regionSelect" required></select>
+        </label>
+        <label>Plot area (m²)
+          <input id="areaInput" type="number" min="1" max="1000000" value="500" required>
+        </label>
+        <label>Planting date
+          <input id="dateInput" type="date" required>
+        </label>
+        <label>Farm name <span class="private">private · stays in your browser</span>
+          <input id="farmName" type="text" placeholder="e.g. Kebun Bre" autocomplete="off">
+        </label>
+        <label>Budget cap (IDR) <span class="private">private · never sent to peers</span>
+          <input id="budgetCap" type="number" min="0" placeholder="Optional" autocomplete="off">
+        </label>
+      </div>
+      <label class="peerline">
+        <input id="usePeer" type="checkbox" checked>
+        Ask the CuacaDesk peer (second origin) to judge the planting window
+      </label>
+      <div class="row">
+        <button id="buildBtn" type="submit">Build my plan</button>
+        <span id="formMsg" class="hint" role="status"></span>
+      </div>
+    </form>
+
+    <div id="planCard" class="plan hidden" aria-live="polite"></div>
+
+    <div class="row plan-actions hidden" id="planActions">
+      <button id="savePlanBtn" type="button">Save plan (asks first)</button>
+      <button id="exportPlanBtn" class="ghost" type="button">Export plan JSON</button>
+    </div>
+  </section>
+
+  <aside class="side">
+    <section class="panel chat" aria-label="Ask TaniPlan">
+      <h2>Ask TaniPlan</h2>
+      <div id="chatLog" class="chatlog" aria-live="polite"></div>
+      <form id="chatForm" class="row">
+        <input id="chatInput" type="text" placeholder="e.g. Is this a good week to plant maize?" autocomplete="off">
+        <button type="submit">Send</button>
+      </form>
+      <div class="chips" id="sampleChips"></div>
+    </section>
+
+    <section class="panel" aria-label="Agent network">
+      <h2>Agent network</h2>
+      <p class="hint">This page publishes <a href="./agent-manifest.json">agent-manifest.json</a> and
+      <a href="./taniplan.network.json">taniplan.network.json</a>. Other agentic sites can load
+      <code>taniplan</code> after their visitor consents.</p>
+      <ul id="agentList" class="agents"></ul>
+      <h3>Load a peer network</h3>
+      <p class="hint">Paste a peer network URL (…/network_name). The runtime fetches its manifest,
+      requires an exact name match, validates it, and runs it locally. Your key, if any, is never sent to the peer.</p>
+      <div class="row">
+        <input id="peerUrl" type="url" placeholder="https://cuacadesk.pages.dev/cuaca_desk" autocomplete="off">
+        <button id="peerLoadBtn" class="ghost" type="button">Load peer</button>
+      </div>
+      <pre id="peerOut" class="mono small"></pre>
+    </section>
+
+    <section class="panel" aria-label="Conformance">
+      <h2>Conformance self-check</h2>
+      <p class="hint">Runs the MVP Profile 0.3 checks against this site's own published files, in your browser.</p>
+      <button id="conformanceBtn" class="ghost" type="button">Run checks</button>
+      <ul id="conformanceOut" class="checks"></ul>
+    </section>
+
+    <section class="panel trace" aria-label="Execution trace">
+      <h2>Execution trace</h2>
+      <p class="hint">Observable execution: router, origins contacted, agent and tool calls, consent decisions, and a SHA-256 hash-chained receipt. Secrets are never shown.</p>
+      <div id="receiptLine" class="mono small"></div>
+      <ol id="traceLog" class="tracelog"></ol>
+    </section>
+  </aside>
+</main>
+
+<footer>
+  <p>TaniPlan is a planning aid, not official agronomy advice. Weather: <a href="https://open-meteo.com">Open-Meteo</a> live public API.
+  Crop figures are editable planning assumptions — verify locally before spending. Built for the
+  <a href="https://cognizant-agenticweb.devpost.com/">Open Agentic Web Challenge</a>. Source and validator are open for reuse.</p>
+</footer>
+
+<div id="consentModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="consentTitle">
+  <div class="modal-card">
+    <h2 id="consentTitle">Allow contact with another origin?</h2>
+    <p><strong>Origin:</strong> <code id="consentOrigin"></code></p>
+    <p><strong>Purpose:</strong> <span id="consentPurpose"></span></p>
+    <p><strong>Request preview:</strong></p>
+    <pre id="consentPreview" class="mono small"></pre>
+    <p class="hint">Private context (farm name, budget cap) is not included. Your AI key, if you saved one, is never sent to this origin.</p>
+    <label class="peerline"><input id="consentRemember" type="checkbox"> Remember for this origin during this session</label>
+    <div class="row">
+      <button id="consentApprove" type="button">Approve</button>
+      <button id="consentDecline" class="ghost" type="button">Decline</button>
+    </div>
+  </div>
+</div>
+
+<div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+  <div class="modal-card">
+    <h2 id="confirmTitle">Confirm this write</h2>
+    <p id="confirmText"></p>
+    <pre id="confirmArgs" class="mono small"></pre>
+    <div class="row">
+      <button id="confirmYes" type="button">Confirm</button>
+      <button id="confirmNo" class="ghost" type="button">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="./runtime/app.js"></script>
+</body>
+</html>

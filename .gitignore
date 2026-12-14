@@ -1,0 +1,18 @@
+# Third-party spec reference (read-only, not part of this project)
+spec-repo/
+
+# Deploy artifacts
+deploy/
+*.zip
+
+# Secrets / credentials — never commit
+.env
+.env.*
+*.pem
+*.key
+*credentials*
+*secret*
+
+# OS / editor noise
+.DS_Store
+node_modules/
